@@ -26,15 +26,14 @@ package com.nrg948.dashboard.annotations;
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.ElementType.METHOD;
 
-import edu.wpi.first.util.sendable.Sendable;
-import edu.wpi.first.wpilibj.Encoder;
 import java.lang.annotation.Target;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
 
 /**
  * Annotation for an encoder widget on the dashboard.
  *
- * <p>This annotation can be applied to fields or methods that return an {@link Encoder} object or
- * any {@link Sendable} object that publishes data in the same format.
+ * <p>This annotation can be applied to fields or methods that return an {@link QuadratureEncoder}
+ * object.
  */
 @Target({FIELD, METHOD})
 public @interface DashboardEncoder {

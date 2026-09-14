@@ -23,8 +23,11 @@
 */
 package com.nrg948.sensor;
 
+import org.wpilib.telemetry.TelemetryLoggable;
+import org.wpilib.telemetry.TelemetryTable;
+
 /** An interface for a relative encoder. */
-public interface RelativeEncoder {
+public interface RelativeEncoder extends TelemetryLoggable {
   /**
    * Sets the current position.
    *
@@ -56,4 +59,15 @@ public interface RelativeEncoder {
 
   /** Resets the encoder. */
   void reset();
+
+  @Override
+  default String getTelemetryType() {
+    return "RelativeEncoder";
+  }
+
+  @Override
+  default void logTo(TelemetryTable table) {
+    table.log("Speed", getVelocity());
+    table.log("Position", getPosition());
+  }
 }

@@ -25,7 +25,7 @@ package com.nrg948.dashboard;
 
 import static com.nrg948.dashboard.model.DataBinding.READ_WRITE;
 import static com.nrg948.processor.ProcessorUtil.asTypeElement;
-import static javax.lang.model.SourceVersion.RELEASE_17;
+import static javax.lang.model.SourceVersion.RELEASE_25;
 import static javax.tools.Diagnostic.Kind.ERROR;
 
 import com.google.auto.service.AutoService;
@@ -40,9 +40,6 @@ import com.nrg948.dashboard.model.DataBinding;
 import com.nrg948.preferences.PreferenceValue;
 import com.nrg948.processor.ProcessorUtil;
 import com.nrg948.util.ReflectionUtil;
-import edu.wpi.first.cscore.HttpCamera;
-import edu.wpi.first.util.sendable.Sendable;
-import edu.wpi.first.wpilibj.Alert;
 import io.arxila.javatuples.Pair;
 import java.io.IOException;
 import java.io.Writer;
@@ -79,15 +76,20 @@ import javax.lang.model.util.SimpleAnnotationValueVisitor14;
 import javax.lang.model.util.SimpleElementVisitor14;
 import javax.lang.model.util.SimpleTypeVisitor14;
 import javax.tools.StandardLocation;
+import org.wpilib.telemetry.TelemetryLoggable;
+import org.wpilib.tunable.ComplexTunable;
+import org.wpilib.util.Alert;
+import org.wpilib.vision.camera.HttpCamera;
 
 /** Annotation processor for dashboard-related annotations. */
 @SupportedAnnotationTypes("com.nrg948.dashboard.annotations.*")
-@SupportedSourceVersion(RELEASE_17)
+@SupportedSourceVersion(RELEASE_25)
 @AutoService(Processor.class)
 public final class DashboardAnnotationProcessor extends AbstractProcessor {
   private record AnnotatedElement(
       Element element, AnnotationMirror annotation, TypeElement annotationTypeElement) {}
 
+  // Qualified names for dashboard-related annotations and other NRGCommon types.
   private static final String DASHBOARD_DEFINITION_QUALIFIED_NAME =
       "com.nrg948.dashboard.annotations.DashboardDefinition";
   private static final String DASHBOARD_TAB_QUALIFIED_NAME =
@@ -96,14 +98,19 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
       "com.nrg948.dashboard.annotations.DashboardLayout";
   private static final String DASHBOARD_ALERTS_QUALIFIED_NAME =
       "com.nrg948.dashboard.annotations.DashboardAlerts";
-
-  private static final String OPTIONAL_QUALIFIED_NAME = "java.util.Optional";
-  private static final String STRING_QUALIFIED_NAME = "java.lang.String";
-  private static final String HTTP_CAMERA_QUALIFIED_NAME = "edu.wpi.first.cscore.HttpCamera";
-  private static final String SENDABLE_QUALIFIED_NAME = "edu.wpi.first.util.sendable.Sendable";
-  private static final String ALERT_QUALIFIED_NAME = "edu.wpi.first.wpilibj.Alert";
   private static final String PREFERENCE_VALUE_QUALIFIED_NAME =
       "com.nrg948.preferences.PreferenceValue";
+
+  // Qualified names for commonly used Java types.
+  private static final String OPTIONAL_QUALIFIED_NAME = "java.util.Optional";
+  private static final String STRING_QUALIFIED_NAME = "java.lang.String";
+
+  // Qualified names for WPILib types.
+  private static final String ALERT_QUALIFIED_NAME = "org.wpilib.util.Alert";
+  private static final String HTTP_CAMERA_QUALIFIED_NAME = "org.wpilib.vision.camera.HttpCamera";
+  private static final String COMPLEX_TUNABLE_QUALIFIED_NAME = "org.wpilib.tunable.ComplexTunable";
+  private static final String TELEMETRY_LOGGABLE_QUALIFIED_NAME =
+      "org.wpilib.telemetry.TelemetryLoggable";
 
   private static final String[] READ_WRITE_DASHBOARD_ANNOTATIONS = {
     "com.nrg948.dashboard.annotations.DashboardComboBoxChooser",
@@ -120,18 +127,22 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
   private TypeMirror dashboardTabType;
   private TypeMirror dashboardLayoutType;
   private TypeMirror dashboardAlertsType;
+  private TypeMirror preferenceValueType;
 
   private TypeMirror optionalType;
   private TypeMirror stringType;
-  private TypeMirror sendableType;
-  private TypeMirror alertType;
-  private TypeMirror preferenceValueType;
 
-  // The HttpCamera type is not included by default in the WPILib JAR, so we need to handle it as an
-  // optional type.
+  // Starting with WPILib 2027, classes are distributed across many more modules, so some types may
+  // not be present at compile time.
+  private Optional<TypeMirror> alertType;
+  private Optional<TypeMirror> complexTunableType;
+  private Optional<TypeMirror> telemetryLoggableType;
   private Optional<TypeMirror> httpCameraType;
 
   private Set<TypeMirror> readWriteDashboardAnnotations;
+
+  /** Constructs a new {@code DashboardAnnotationProcessor}. */
+  public DashboardAnnotationProcessor() {}
 
   @Override
   public synchronized void init(ProcessingEnvironment processingEnv) {
@@ -145,15 +156,22 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
     dashboardTabType = elementUtils.getTypeElement(DASHBOARD_TAB_QUALIFIED_NAME).asType();
     dashboardLayoutType = elementUtils.getTypeElement(DASHBOARD_LAYOUT_QUALIFIED_NAME).asType();
     dashboardAlertsType = elementUtils.getTypeElement(DASHBOARD_ALERTS_QUALIFIED_NAME).asType();
+    preferenceValueType = elementUtils.getTypeElement(PREFERENCE_VALUE_QUALIFIED_NAME).asType();
 
     optionalType = typeUtils.erasure(elementUtils.getTypeElement(OPTIONAL_QUALIFIED_NAME).asType());
     stringType = elementUtils.getTypeElement(STRING_QUALIFIED_NAME).asType();
-    sendableType = elementUtils.getTypeElement(SENDABLE_QUALIFIED_NAME).asType();
-    alertType = elementUtils.getTypeElement(ALERT_QUALIFIED_NAME).asType();
-    preferenceValueType = elementUtils.getTypeElement(PREFERENCE_VALUE_QUALIFIED_NAME).asType();
 
+    alertType =
+        Optional.ofNullable(elementUtils.getTypeElement(ALERT_QUALIFIED_NAME))
+            .map(TypeElement::asType);
     httpCameraType =
         Optional.ofNullable(elementUtils.getTypeElement(HTTP_CAMERA_QUALIFIED_NAME))
+            .map(TypeElement::asType);
+    complexTunableType =
+        Optional.ofNullable(elementUtils.getTypeElement(COMPLEX_TUNABLE_QUALIFIED_NAME))
+            .map(TypeElement::asType);
+    telemetryLoggableType =
+        Optional.ofNullable(elementUtils.getTypeElement(TELEMETRY_LOGGABLE_QUALIFIED_NAME))
             .map(TypeElement::asType);
 
     readWriteDashboardAnnotations =
@@ -188,6 +206,7 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
    *
    * @param definitions Stream of elements annotated with {@link DashboardDefinition}.
    */
+  @SuppressWarnings("null")
   private void processDefinitions(Stream<? extends Element> definitions) {
     definitions
         .map(ProcessorUtil::asTypeElement)
@@ -317,6 +336,7 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
    * @param tabs Stream of elements annotated with {@link DashboardTab} that provide access to the
    *     objects containing the tabs' elements.
    */
+  @SuppressWarnings("null")
   private void processTabs(Stream<? extends Element> tabs) {
     tabs.map(DashboardAnnotationProcessor::asAnnotatedElement)
         .filter(Optional::isPresent)
@@ -484,7 +504,7 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
           if (isOptional(tabType)) {
             writer.write("Optional");
           }
-          writer.write("Tab(\"");
+          writer.write("Tab(\"/Dashboard/");
           writer.write(getElementTitle(tabElement.element));
           if (isStatic(tabElement.element)) {
             writer.write("\", com.nrg948.util.ReflectionUtil.getStatic(");
@@ -619,6 +639,7 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
       tabTitle = tabElement.getSimpleName().toString();
     }
 
+    @SuppressWarnings("null")
     var tabModes =
         Arrays.stream((Object[]) getAnnotationValue(tabValues.get("modes")))
             .map(Object::toString)
@@ -697,6 +718,7 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
       var argValues =
           Stream.concat(getAnnotationValues(annotatedElement), Arrays.stream(additionalArgs))
               .toArray(Object[]::new);
+      @SuppressWarnings("null")
       var argClasses =
           Arrays.stream(argValues)
               .map(Object::getClass)
@@ -1109,8 +1131,21 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
                   writer.write(element.getSimpleName().toString());
                   writer.write("Handle, container)),\n");
                 }
-              } else if (isSendable(declaredType)) {
-                writer.write("Sendable(parentKey + \"/");
+              } else if (isComplexTunable(declaredType)) {
+                writer.write("ComplexTunable(parentKey + \"/");
+                writer.write(getElementTitle(element, annotation));
+
+                if (isStatic) {
+                  writer.write("\", com.nrg948.util.ReflectionUtil.getStatic(");
+                  writer.write(element.getSimpleName().toString());
+                  writer.write("Handle)),\n");
+                } else {
+                  writer.write("\", com.nrg948.util.ReflectionUtil.get(");
+                  writer.write(element.getSimpleName().toString());
+                  writer.write("Handle, container)),\n");
+                }
+              } else if (isTelemetryLoggable(declaredType)) {
+                writer.write("TelemetryLoggable(parentKey + \"/");
                 writer.write(getElementTitle(element, annotation));
 
                 if (isStatic) {
@@ -1221,6 +1256,7 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
    * @param annotatedElement The annotated element.
    * @return A stream of annotation values in the order defined in the annotation's definition.
    */
+  @SuppressWarnings("null")
   private Stream<Object> getAnnotationValues(AnnotatedElement annotatedElement) {
     var annotationValues =
         processingEnv.getElementUtils().getElementValuesWithDefaults(annotatedElement.annotation);
@@ -1560,13 +1596,31 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
   }
 
   /**
-   * Determines if a declared type is a {@link Sendable}.
+   * Determines if a declared type is a {@link ComplexTunable}.
    *
    * @param type The declared type to check.
-   * @return True if the declared type is a type of Sendable, false otherwise.
+   * @return True if the declared type is a type of ComplexTunable, false otherwise.
    */
-  private boolean isSendable(DeclaredType type) {
-    return processingEnv.getTypeUtils().isAssignable(type, sendableType);
+  private boolean isComplexTunable(DeclaredType type) {
+    return complexTunableType
+        .map(
+            complexTunableType ->
+                processingEnv.getTypeUtils().isAssignable(type, complexTunableType))
+        .orElse(false);
+  }
+
+  /**
+   * Determines if a declared type is a {@link TelemetryLoggable}.
+   *
+   * @param type The declared type to check.
+   * @return True if the declared type is a type of TelemetryLoggable, false otherwise.
+   */
+  private boolean isTelemetryLoggable(DeclaredType type) {
+    return telemetryLoggableType
+        .map(
+            telemetryLoggableType ->
+                processingEnv.getTypeUtils().isAssignable(type, telemetryLoggableType))
+        .orElse(false);
   }
 
   /**
@@ -1576,7 +1630,9 @@ public final class DashboardAnnotationProcessor extends AbstractProcessor {
    * @return True if the declared type is a type of Alert, false otherwise.
    */
   private boolean isAlert(DeclaredType type) {
-    return processingEnv.getTypeUtils().isAssignable(type, alertType);
+    return alertType
+        .map(alertType -> processingEnv.getTypeUtils().isAssignable(type, alertType))
+        .orElse(false);
   }
 
   /**

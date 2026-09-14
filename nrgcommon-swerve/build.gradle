@@ -41,7 +41,9 @@ dependencies {
     api libs.wpilib.wpiunits
     api libs.wpilib.wpiutil
 
-    compileOnly libs.wpilib.wpilibNewCommands
+    implementation libs.wpilib.datalog
+
+    compileOnly libs.wpilib.commandsv2
     compileOnly libs.jackson.annotations
 
     annotationProcessor project(':nrgcommon-processor')
@@ -50,6 +52,9 @@ dependencies {
 java {
     withJavadocJar()
     withSourcesJar()
+
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 // Reformat Java files before compiling the library.

@@ -27,18 +27,18 @@ import com.nrg948.actuator.MotorController;
 import com.nrg948.dashboard.annotations.DashboardDefinition;
 import com.nrg948.dashboard.annotations.DashboardRadialGauge;
 import com.nrg948.dashboard.annotations.DashboardTextDisplay;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.util.datalog.DataLog;
-import edu.wpi.first.util.datalog.DoubleLogEntry;
-import edu.wpi.first.wpilibj.DataLogManager;
-import edu.wpi.first.wpilibj2.command.Subsystem;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
+import org.wpilib.command2.Subsystem;
+import org.wpilib.datalog.DataLog;
+import org.wpilib.datalog.DoubleLogEntry;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.controller.SimpleMotorFeedforward;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.system.DataLogManager;
 
 /**
  * Manages the drive and steering motors of a single swerve drive module.
@@ -75,7 +75,7 @@ public final class SwerveModule {
   private double steeringVoltage;
 
   // The current supplied state updated by the periodic method.
-  private final SwerveModuleState state = new SwerveModuleState();
+  private final SwerveModuleVelocity state = new SwerveModuleVelocity();
   private final SwerveModulePosition position = new SwerveModulePosition();
 
   private final DoubleLogEntry driveSpeedLog;
@@ -164,10 +164,10 @@ public final class SwerveModule {
     double wheelAngleVelocity = wheelAngleVelocitySupplier.getAsDouble();
     double position = positionSupplier.getAsDouble();
 
-    this.position.distanceMeters = position;
+    this.position.distance = position;
     this.position.angle = wheelAngle;
 
-    this.state.speedMetersPerSecond = velocity;
+    this.state.velocity = velocity;
     this.state.angle = wheelAngle;
 
     driveSpeedLog.append(velocity);
@@ -184,23 +184,22 @@ public final class SwerveModule {
   }
 
   /**
-   * Sets the desired state for the module.
+   * Sets the desired velocity for the module.
    *
    * @param newState The desired state w/ speed and angle
    */
-  public void setState(SwerveModuleState newState) {
+  public void setVelocity(SwerveModuleVelocity newState) {
     // Optimize the state to avoid spinning further than 90 degrees
     Rotation2d currentAngle = getWheelRotation2d();
-    newState.optimize(currentAngle);
-    newState.cosineScale(currentAngle);
+    newState = newState.optimize(currentAngle);
+    newState = newState.cosineScale(currentAngle);
 
-    stateVelocityLog.append(newState.speedMetersPerSecond);
+    stateVelocityLog.append(newState.velocity);
     stateWheelAngleLog.append(newState.angle.getDegrees());
 
     // Calculate the drive motor voltage using PID and FeedForward
-    double driveOutput =
-        drivePID.calculate(state.speedMetersPerSecond, newState.speedMetersPerSecond);
-    double driveFeedForward = this.driveFeedForward.calculate(newState.speedMetersPerSecond);
+    double driveOutput = drivePID.calculate(state.velocity, newState.velocity);
+    double driveFeedForward = this.driveFeedForward.calculate(newState.velocity);
 
     // Calculate the steering motor voltage using PID and FeedForward
     double steeringOutput =
@@ -229,9 +228,9 @@ public final class SwerveModule {
   }
 
   /** Stops the drive and steering motors. */
-  public void stopMotors() {
-    driveMotor.stopMotor();
-    steeringMotor.stopMotor();
+  public void disable() {
+    driveMotor.disable();
+    steeringMotor.disable();
   }
 
   /**
@@ -239,7 +238,7 @@ public final class SwerveModule {
    *
    * @return The current module state.
    */
-  public SwerveModuleState getState() {
+  public SwerveModuleVelocity getState() {
     return state;
   }
 
@@ -285,6 +284,6 @@ public final class SwerveModule {
   /** {@return the wheel velocity in meters per second} */
   @DashboardTextDisplay(title = "Wheel Velocity (m/s)")
   public double getVelocity() {
-    return getState().speedMetersPerSecond;
+    return getState().velocity;
   }
 }

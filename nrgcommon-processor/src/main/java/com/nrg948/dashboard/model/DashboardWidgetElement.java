@@ -23,6 +23,10 @@
 */
 package com.nrg948.dashboard.model;
 
+import java.util.ArrayList;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 /** An abstract base class for dashboard elements that provides a widget visualization. */
 public abstract class DashboardWidgetElement extends DashboardElementBase {
   /**
@@ -40,17 +44,16 @@ public abstract class DashboardWidgetElement extends DashboardElementBase {
 
   /** {@return the topic of the dashboard widget element} */
   public String getTopic() {
-    String topic = "/";
-    var parentOpt = getParent();
+    var lineage = new ArrayList<String>();
+    Optional<DashboardElementBase> current = Optional.of(this);
 
-    while (true) {
-      if (parentOpt.isEmpty()) {
-        return topic + getTitle().replace("/", "+");
-      }
-      var parent = parentOpt.get();
-      topic = "/" + parent.getTitle().replace("/", "+") + topic;
-      parentOpt = parent.getParent();
+    while (current.isPresent()) {
+      lineage.addFirst(current.get().getTitle().replace("/", "+"));
+
+      current = current.get().getParent().map(v -> (DashboardElementBase) v);
     }
+
+    return lineage.stream().collect(Collectors.joining("/", "/", ""));
   }
 
   /** {@return the update period of the dashboard widget element} */
