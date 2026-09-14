@@ -31,9 +31,6 @@ plugins {
 group = 'com.nrg948'
 version = providers.gradleProperty("com.nrg948.nrgcommon.version").get() + (Boolean.valueOf(System.getProperty("release")) ? "" : "-SNAPSHOT")
 
-sourceCompatibility = JavaVersion.VERSION_17
-targetCompatibility = JavaVersion.VERSION_17
-
 repositories {
     // Add the Maven Central repository
     mavenCentral()
@@ -47,11 +44,14 @@ repositories {
 java {
     withJavadocJar()
     withSourcesJar()
+
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 javadoc {
     options {
-        links 'https://docs.oracle.com/en/java/javase/17/docs/api/','https://github.wpilib.org/allwpilib/docs/release/java/'
+        links 'https://docs.oracle.com/en/java/javase/25/docs/api/','https://github.wpilib.org/allwpilib/docs/release/java/'
     }
 }
 

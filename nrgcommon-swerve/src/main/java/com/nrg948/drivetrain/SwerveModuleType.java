@@ -25,17 +25,17 @@ package com.nrg948.drivetrain;
 
 import static com.nrg948.actuator.MotorDirection.CLOCKWISE_POSITIVE;
 import static com.nrg948.actuator.MotorDirection.COUNTER_CLOCKWISE_POSITIVE;
-import static edu.wpi.first.units.Units.MetersPerSecond;
-import static edu.wpi.first.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 
 import com.nrg948.actuator.MotorDirection;
 import com.nrg948.actuator.Motors;
-import edu.wpi.first.units.Units;
-import edu.wpi.first.units.measure.AngularAcceleration;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Distance;
-import edu.wpi.first.units.measure.LinearAcceleration;
-import edu.wpi.first.units.measure.LinearVelocity;
+import org.wpilib.units.Units;
+import org.wpilib.units.measure.AngularAcceleration;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Distance;
+import org.wpilib.units.measure.LinearAcceleration;
+import org.wpilib.units.measure.LinearVelocity;
 
 /**
  * A enum representing the properties on a specific swerve drive module.

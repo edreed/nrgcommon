@@ -47,6 +47,8 @@ dependencies {
     api libs.revlib
     api libs.wpilib.wpiunits
     api libs.wpilib.wpiutil
+
+    implementation libs.wpilib.datalog
 }
 
 javadoc {

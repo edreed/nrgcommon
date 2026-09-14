@@ -23,9 +23,9 @@
 */
 package com.nrg948.drivetrain;
 
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.LinearVelocity;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.LinearVelocity;
 
 /**
  * SwerveDriveParameters is a record that encapsulates the parameters required to configure a swerve

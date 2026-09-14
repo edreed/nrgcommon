@@ -45,6 +45,7 @@ dependencies {
     api project(':nrgcommon')
 
     api libs.phoenix6
+    api libs.wpilib.datalog
     api libs.wpilib.wpiunits
     api libs.wpilib.wpiutil
 }

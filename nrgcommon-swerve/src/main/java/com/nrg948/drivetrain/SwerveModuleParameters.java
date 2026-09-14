@@ -23,10 +23,10 @@
 */
 package com.nrg948.drivetrain;
 
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
-import edu.wpi.first.units.measure.Distance;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.controller.SimpleMotorFeedforward;
+import org.wpilib.units.measure.Distance;
 
 /**
  * SwerveModuleParameters is a record that encapsulates the parameters required to configure a
